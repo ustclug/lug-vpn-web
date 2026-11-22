@@ -16,6 +16,16 @@ ts = URLSafeTimedSerializer(app.config['SECRET_KEY'])
 DOC_ROOT_PATH = Path(app.root_path) / 'doc'
 
 
+def mail_text(value):
+    """Untrusted text for an HTML mail body: escaped, line breaks kept visible."""
+    return str(escape(value or '')).replace('\r\n', '\n').replace('\n', '<br>')
+
+
+def mail_subject(value):
+    """A mail header is a single line: collapse line breaks and other white space."""
+    return ' '.join(str(value).split())
+
+
 def render_markdown_file(markdown_file, **context):
     relative_path = Path(markdown_file)
     try:
@@ -190,12 +200,12 @@ def apply():
                 current_user.reason = reason
                 current_user.applytime = datetime.datetime.now()
                 current_user.save()
-                html = 'Name: ' + name + \
-                       '<br>Email: ' + current_user.email + \
-                       '<br>Student/Staff No: ' + studentno + \
-                       '<br>Phone: ' + phone + \
-                       '<br>Qualification: ' + selected_reason + \
-                       '<br>Additional info: ' + freeform_reason
+                html = 'Name: ' + mail_text(name) + \
+                       '<br>Email: ' + mail_text(current_user.email) + \
+                       '<br>Student/Staff No: ' + mail_text(studentno) + \
+                       '<br>Phone: ' + mail_text(phone) + \
+                       '<br>Qualification: ' + mail_text(selected_reason) + \
+                       '<br>Additional info: ' + mail_text(freeform_reason)
                 if app.config['LIBRARY_API_URL']:
                     try:
                         library_info = fetch_from_lib_api(
@@ -218,8 +228,8 @@ def apply():
                             library_html = 'Library API: user not found'
                         else:
                             library_html = (
-                                'Library API Name: ' + (library_info.get('name') or '') +
-                                '<br>Library API Type: ' + (library_info.get('type') or '')
+                                'Library API Name: ' + mail_text(library_info.get('name')) +
+                                '<br>Library API Type: ' + mail_text(library_info.get('type'))
                             )
                     html += '<hr>' + library_html
                 if current_user.status == 'pass':
@@ -228,7 +238,7 @@ def apply():
                     title = 'New {} Application: '.format(app.config['SITE_NAME'])
                 manage_url = url_for('manage_applications', _external=True)
                 html += '<br><br><a href="{}">Review applications</a>'.format(escape(manage_url))
-                send_mail(title + name, html, app.config['ADMIN_MAIL'])
+                send_mail(mail_subject(title + name), html, app.config['ADMIN_MAIL'])
                 return redirect(url_for('index'))
     confirmation_enabled = bool(
         app.config['APPLICATION_CONFIRMATION_ENABLED'] and app.config['TERMS_DOCUMENTS']
@@ -335,8 +345,8 @@ def pass_(id):
         abort(400)
     if user.status in ['applying', 'reject']:
         user.pass_apply(expiration_type)
-        html = 'Username: ' + user.email + \
-               '<br>Password: ' + user.vpnpassword + \
+        html = 'Username: ' + mail_text(user.email) + \
+               '<br>Password: ' + mail_text(user.vpnpassword) + \
                '<br>Please login to <a href="' + \
                url_for('index', _external=True) + \
                '">{} application website</a> for detail.'.format(app.config['SITE_NAME'])
@@ -364,7 +374,7 @@ def reject(id):
             rejectreason = form['rejectreason'].data
             expiration = form['expiration'].data
             force = form['force'].data
-            html = 'Reason:<br>' + rejectreason
+            html = 'Reason:<br>' + mail_text(rejectreason)
             if not expiration:
                 expiration = datetime.date.today()
             was_renewing = user.renewing
@@ -389,7 +399,7 @@ def ban(id):
         if form.validate_on_submit():
             banreason = form['banreason'].data
             user.ban(banreason)
-            html = 'Reason:<br>' + banreason
+            html = 'Reason:<br>' + mail_text(banreason)
             send_mail('Your {} application has been banned'.format(app.config['SITE_NAME']), html, user.email)
             return redirect(url_for('manage_users'))
     return render_template('ban.html', form=form, email=user.email)
