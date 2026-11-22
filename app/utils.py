@@ -1,6 +1,6 @@
 import datetime
 import quopri
-import random
+import secrets
 import string
 import time
 import xml.etree.ElementTree as ET
@@ -20,8 +20,12 @@ class LibraryAPIError(Exception):
 
 
 def random_string(length):
+    # VPN passwords and password salts are secrets: use the OS CSPRNG.  The global
+    # Mersenne Twister of `random` is also consumed by email.utils.make_msgid() and by
+    # the MIME boundaries of every outgoing mail, i.e. its output is public and its
+    # state can be reconstructed from mail headers.
     alphabet = string.ascii_uppercase + string.ascii_lowercase + string.digits
-    return ''.join(random.choice(alphabet) for _ in range(length))
+    return ''.join(secrets.choice(alphabet) for _ in range(length))
 
 
 def sizeof_fmt(num, suffix='B'):
