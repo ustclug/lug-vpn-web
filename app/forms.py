@@ -3,7 +3,19 @@ from wtforms import (
     BooleanField, DateField, HiddenField, IntegerField, PasswordField,
     SelectField, StringField, SubmitField, TextAreaField,
 )
-from wtforms.validators import Email, EqualTo, InputRequired, Length, Optional
+from wtforms.validators import Email, EqualTo, InputRequired, Length, Optional, ValidationError
+
+
+def ascii_only(form, field):
+    """E-mail addresses are compared by MySQL with a case- and accent-insensitive
+    collation, but 'user@u\u015btclug.org' or 'user@u\u00dftclug.org' are delivered to
+    different mail domains than 'user@ustclug.org'.  Only ASCII addresses mean the
+    same thing to the database and to the mail system."""
+    if field.data and not field.data.isascii():
+        raise ValidationError('Only ASCII email addresses are supported.')
+
+
+EMAIL_VALIDATORS = [InputRequired(), Email(), ascii_only, Length(max=63)]
 
 
 class OptionalIntegerField(IntegerField):
@@ -20,14 +32,14 @@ class OptionalIntegerField(IntegerField):
 
 
 class RegisterForm(FlaskForm):
-    email = StringField('USTC Email', [InputRequired(), Email(), Length(max=63)])
+    email = StringField('USTC Email', EMAIL_VALIDATORS)
     password = PasswordField('Password', [InputRequired(), EqualTo('confirm', message='Passwords must match')])
     confirm = PasswordField('Repeat Password', [InputRequired()])
     submit = SubmitField('Register')
 
 
 class LoginForm(FlaskForm):
-    email = StringField('Email', [InputRequired(), Email(), Length(max=63)])
+    email = StringField('Email', EMAIL_VALIDATORS)
     password = PasswordField('Password', [InputRequired()])
     submit = SubmitField('Login')
 
@@ -57,7 +69,7 @@ class ChangePasswordForm(FlaskForm):
 
 
 class RecoverPasswordForm(FlaskForm):
-    email = StringField('Email', [InputRequired(), Email(), Length(max=63)])
+    email = StringField('Email', EMAIL_VALIDATORS)
     submit = SubmitField('Recover Password')
 
 
@@ -69,7 +81,7 @@ class ResetPasswordForm(FlaskForm):
 
 
 class CreateForm(FlaskForm):
-    email = StringField('Email', [InputRequired(), Email(), Length(max=63)])
+    email = StringField('Email', EMAIL_VALIDATORS)
     password = PasswordField('Password', [InputRequired(), EqualTo('confirm', message='Passwords must match')])
     confirm = PasswordField('Repeat Password', [InputRequired()])
     submit = SubmitField('Register')

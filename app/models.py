@@ -294,7 +294,18 @@ class User(db.Model, UserMixin):
 
     @classmethod
     def get_user_by_email(cls, email):
+        # Compared with the column collation: also matches other spellings of the
+        # address (letter case, accents, full-width forms ...).  Good for "is this
+        # address taken?", never for deciding whom to authenticate or to mail.
         return cls.query.filter_by(email=email).first()
+
+    @classmethod
+    def get_user_by_exact_email(cls, email):
+        """The account whose stored address is `email`; only ASCII letter case may differ."""
+        user = cls.get_user_by_email(email)
+        if user is None or user.email.encode('utf-8').lower() != email.encode('utf-8').lower():
+            return None
+        return user
 
     @classmethod
     def get_user_by_id(cls, id):

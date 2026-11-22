@@ -122,7 +122,7 @@ def confirm():
     except Exception:
         flash('Invalid token or token out of date', 'error')
         return render_template('confirm_error.html')
-    user = User.get_user_by_email(email)
+    user = User.get_user_by_exact_email(email)
     if not user:
         flash('Invalid user', 'error')
         return render_template('confirm_error.html')
@@ -140,7 +140,7 @@ def login():
         if form.validate_on_submit():
             email = form['email'].data
             password = form['password'].data
-            user = User.get_user_by_email(email)
+            user = User.get_user_by_exact_email(email)
             if not user:
                 flash('Email not found', 'error')
             elif not user.check_password(password):
@@ -530,15 +530,18 @@ def recoverpassword():
     if request.method == 'POST':
         if form.validate_on_submit():
             email = form['email'].data
-            if not User.get_user_by_email(email):
+            user = User.get_user_by_exact_email(email)
+            if not user:
                 flash('Email not found', 'error')
             else:
-                token = ts.dumps(email, salt=app.config['SECRET_KEY'] + 'recover-password-key')
+                # Always sign and mail the address STORED for the account, never the
+                # string typed into the form.
+                token = ts.dumps(user.email, salt=app.config['SECRET_KEY'] + 'recover-password-key')
                 url = url_for('resetpassword', token=token, _external=True)
                 send_mail('Confirm your email',
                           'Follow this link to confirm your email:<br><a href="' + url + '">' + url + '</a>' +
                           '<br>If you are using USTC Email, please open a new tab and paste the URL manually!'
-                          , email)
+                          , user.email)
                 return redirect(url_for('recover_password_ok'))
     return render_template('recoverpassword.html', form=form)
 
@@ -559,7 +562,7 @@ def resetpassword():
     except Exception:
         flash('Invalid token or token out of date', 'error')
         return render_template('confirm_error.html')
-    user = User.get_user_by_email(email)
+    user = User.get_user_by_exact_email(email)
     if not user:
         flash('Invalid user', 'error')
         return render_template('confirm_error.html')
