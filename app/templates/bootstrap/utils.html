@@ -16,5 +16,5 @@
 {%- endmacro %}
 
 {% macro form_button(url, content, method='post', class='btn-link') -%}
-<form class="d-inline" action="{{ url }}" method="{{ method }}"><button type="submit" class="{{ class }}">{{ content }}</button></form>
+<form class="d-inline" action="{{ url }}" method="{{ method }}">{% if method|lower == 'post' %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}<button type="submit" class="{{ class }}">{{ content }}</button></form>
 {%- endmacro %}
