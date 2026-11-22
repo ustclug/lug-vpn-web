@@ -369,6 +369,52 @@ class ApplicationQualificationValidationTests(unittest.TestCase):
         cls.app = app
         cls.views = views
 
+    def test_renewal_only_replaces_approved_details_on_pass(self):
+        from sqlalchemy import create_engine
+        from sqlalchemy.orm import Session
+
+        User = self.views.User
+        engine = create_engine('sqlite://')
+        User.__table__.create(engine)
+        self.views.RenewalApplication.__table__.create(engine)
+        approved = ('Original', 'PB00000000', '111111111', 'Original reason')
+
+        def details(record):
+            return record.name, record.studentno, record.phone, record.reason
+
+        with Session(engine) as session:
+            user = User('test@example.com', 'password')
+            user.status = 'pass'
+            user.name, user.studentno, user.phone, user.reason = approved
+            session.add(user)
+            session.commit()
+
+            with patch.object(User, 'save', lambda user: session.commit()), patch.object(
+                self.views.VPNAccount, 'get_account_by_email', return_value=None
+            ), patch.object(self.views, 'current_user', user), patch.object(
+                self.views, 'send_mail'
+            ), patch.dict(self.app.config, {
+                'WTF_CSRF_ENABLED': False, 'APPLICATION_REASONS': [], 'LIBRARY_API_URL': None,
+            }):
+                for name in ('First submission', 'Revised submission', 'Final submission'):
+                    with self.app.test_request_context('/apply/', method='POST', data={
+                        'name': name, 'studentno': 'pb12345678', 'phone': '222222222',
+                        'reasonText': 'Updated reason', 'agree': 'y',
+                    }):
+                        self.assertEqual(self.views.apply.__wrapped__().status_code, 302)
+                    submitted = (name, 'PB12345678', '222222222', 'Updated reason')
+                    self.assertEqual(details(user), approved)
+                    self.assertEqual(details(user.renewal_application), submitted)
+                    if name == 'Revised submission':
+                        user.reject()
+                        self.assertIsNone(user.renewal_application)
+                        self.assertEqual(details(user), approved)
+
+                user.pass_renewal()
+                self.assertEqual(details(user), submitted)
+                self.assertFalse(user.renewing)
+                self.assertIsNone(user.renewal_application)
+
     def test_first_configured_qualification_is_the_default(self):
         user = SimpleNamespace(status='none')
         config = {

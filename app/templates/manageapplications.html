@@ -12,13 +12,14 @@
     <h3>New Applications ({{applying_users|length}})</h3>
     <ul class="list-group" id="applying_list">
     {% for u in applying_users %}
-    <li class="list-group-item py-3" data-library-id="{{ u.id }}" data-library-studentno="{{ u.studentno }}">
+    {% set application = u.renewal_application or u %}
+    <li class="list-group-item py-3" data-library-id="{{ u.id }}" data-library-studentno="{{ application.studentno }}">
 			<h4>{{ u.email }} <span class="text-primary" id="email-{{ u.id }}"></span></h4>
       <p>
-			Name: {{u.name}} <span class="text-primary" id="name-{{ u.id }}"></span><br>
-      School ID: {{u.studentno}} <span class="text-primary" id="role-{{ u.id }}"></span><br>
-      Phone: {{u.phone}}<br>
-      Apply reason: {{u.reason}}<br>
+			Name: {{application.name}} <span class="text-primary" id="name-{{ u.id }}"></span><br>
+      School ID: {{application.studentno}} <span class="text-primary" id="role-{{ u.id }}"></span><br>
+      Phone: {{application.phone}}<br>
+      Apply reason: {{application.reason}}<br>
       Apply time: {{u.applytime}}<br>
       Renewal: {{u.renewing}}<br></p>
       <div class="d-flex flex-wrap gap-2">

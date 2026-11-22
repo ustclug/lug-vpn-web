@@ -168,7 +168,10 @@ def login():
 def apply():
     if current_user.status not in ['none', 'reject', 'applying', 'pass']:
         abort(403)
-    form = ApplyForm(request.form, obj=current_user, id='applyForm')
+    application = current_user
+    if current_user.status == 'pass' and current_user.renewal_application is not None:
+        application = current_user.renewal_application
+    form = ApplyForm(request.form, obj=application, id='applyForm')
     form.reasonClass.choices = [
         (reason, reason) for reason in app.config['APPLICATION_REASONS']
     ]
@@ -191,13 +194,16 @@ def apply():
             #     flash('Incorrect information provided', 'error')
             else:
                 if current_user.status == 'pass':
+                    if current_user.renewal_application is None:
+                        current_user.renewal_application = RenewalApplication()
+                    application = current_user.renewal_application
                     current_user.renewing = True
                 else:
                     current_user.status = 'applying'
-                current_user.name = name
-                current_user.studentno = studentno.upper()
-                current_user.phone = phone
-                current_user.reason = reason
+                application.name = name
+                application.studentno = studentno.upper()
+                application.phone = phone
+                application.reason = reason
                 current_user.applytime = datetime.datetime.now()
                 current_user.save()
                 html = 'Name: ' + mail_text(name) + \

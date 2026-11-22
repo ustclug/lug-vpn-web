@@ -146,6 +146,15 @@ class VPNAccount(db.Model):
         account.save()
 
 
+class RenewalApplication(db.Model):
+    __tablename__ = 'renewal_application'
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), primary_key=True)
+    name = db.Column(db.String(127))
+    studentno = db.Column(db.String(127))
+    phone = db.Column(db.String(127))
+    reason = db.Column(db.Text)
+
+
 class User(db.Model, UserMixin):
     __tablename__ = 'user'
     id = db.Column(db.Integer, primary_key=True)
@@ -165,6 +174,10 @@ class User(db.Model, UserMixin):
     banreason = db.Column(db.Text)
     expiration = db.Column(db.Date)
     renewing = db.Column(db.Boolean(), default=False)
+
+    renewal_application = db.relationship(
+        RenewalApplication, uselist=False, cascade='all, delete-orphan',
+    )
 
     def __init__(self, email, password):
         self.email = email
@@ -265,16 +278,23 @@ class User(db.Model, UserMixin):
         self.save()
 
     def pass_renewal(self, expiration_type='semester'):
-        self.renew(expiration_type)
+        application = self.renewal_application
+        if application is not None:
+            self.name = application.name
+            self.studentno = application.studentno
+            self.phone = application.phone
+            self.reason = application.reason
+            self.renewal_application = None
         self.renewing = False
-        self.save()
+        self.renew(expiration_type)
 
     def reject(self, reason='', expiration=None, force=False):
         self.rejectreason = reason
-        self.set_expiration(expiration or datetime.date.today(), delete=force)
+        self.renewal_application = None
         self.renewing = False
         if force or self.status != 'pass':
             self.status = 'reject'
+        self.set_expiration(expiration or datetime.date.today(), delete=force)
         self.save()
 
     def ban(self, reason=''):

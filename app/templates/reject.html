@@ -10,20 +10,21 @@
   <h1>Reject application of {{email}}</h1>
 
   <div class="card mb-4">
+    {% set application = user.renewal_application or user %}
     <div class="card-header">Application details</div>
     <div class="card-body">
       <dl class="row mb-0">
         <dt class="col-sm-3">Name</dt>
-        <dd class="col-sm-9">{{ user.name }}</dd>
+        <dd class="col-sm-9">{{ application.name }}</dd>
 
         <dt class="col-sm-3">School ID</dt>
-        <dd class="col-sm-9">{{ user.studentno }}</dd>
+        <dd class="col-sm-9">{{ application.studentno }}</dd>
 
         <dt class="col-sm-3">Phone</dt>
-        <dd class="col-sm-9">{{ user.phone }}</dd>
+        <dd class="col-sm-9">{{ application.phone }}</dd>
 
         <dt class="col-sm-3">Apply reason</dt>
-        <dd class="col-sm-9">{{ user.reason }}</dd>
+        <dd class="col-sm-9">{{ application.reason }}</dd>
 
         <dt class="col-sm-3">Apply time</dt>
         <dd class="col-sm-9">{{ user.applytime }}</dd>
