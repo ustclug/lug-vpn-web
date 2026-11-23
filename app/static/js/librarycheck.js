@@ -4,7 +4,7 @@
     const cacheLifetime = 10 * 60 * 1000;
 
     function cacheKey(row) {
-        return `library-check:${row.dataset.libraryId}:${row.dataset.libraryStudentno}`;
+        return `application-library-check:${row.dataset.libraryId}:${row.dataset.libraryStudentno}`;
     }
 
     function cachedResult(key) {

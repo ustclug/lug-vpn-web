@@ -501,7 +501,8 @@ def check_with_lib(id):
     user = User.get_user_by_id(id)
     if not user:
         abort(404)
-    return library_api_response(user.studentno)
+    application = user.renewal_application or user
+    return library_api_response(application.studentno)
 
 
 @app.route('/manualcheck/<studentno>', methods=['GET'])

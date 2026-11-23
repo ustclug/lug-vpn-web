@@ -415,6 +415,23 @@ class ApplicationQualificationValidationTests(unittest.TestCase):
                 self.assertFalse(user.renewing)
                 self.assertIsNone(user.renewal_application)
 
+    def test_library_check_uses_pending_renewal_student_number(self):
+        user = SimpleNamespace(
+            studentno='PB00000000',
+            renewal_application=SimpleNamespace(studentno='PB12345678'),
+        )
+        with self.app.test_request_context('/check/7'), patch.dict(
+            self.app.config, {'LIBRARY_API_URL': 'https://library.example/check'}
+        ), patch.object(self.views, 'current_user', SimpleNamespace(admin=True)), patch.object(
+            self.views.User, 'get_user_by_id', return_value=user
+        ), patch.object(self.views, 'library_api_response') as lookup:
+            self.views.check_with_lib.__wrapped__(7)
+            lookup.assert_called_once_with('PB12345678')
+            user.renewal_application = None
+            lookup.reset_mock()
+            self.views.check_with_lib.__wrapped__(7)
+            lookup.assert_called_once_with('PB00000000')
+
     def test_first_configured_qualification_is_the_default(self):
         user = SimpleNamespace(status='none')
         config = {
