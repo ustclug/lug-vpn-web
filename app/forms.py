@@ -109,5 +109,10 @@ class EditForm(FlaskForm):
     name = StringField('Name')
     studentno = StringField('Student/Staff No.')
     phone = StringField('Phone')
-    quota = OptionalIntegerField('Quota', filters=[lambda x: x or None], render_kw={'placeholder': 'default'})
+    quota = OptionalIntegerField(
+        'Monthly quota (KiB)',
+        description='Enter the raw RADIUS value in KiB (e.g. 1048576 for 1 GiB). Leave blank to use the default.',
+        filters=[lambda x: x or None],
+        render_kw={'placeholder': 'default'},
+    )
     submit = SubmitField('Save')
