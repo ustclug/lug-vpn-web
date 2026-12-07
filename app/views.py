@@ -1,19 +1,18 @@
 from app import *
+from app.documents import render_document_set, render_markdown_file
 from app.forms import *
 from app.models import *
 from app.mail import *
-from flask import render_template, render_template_string, redirect, url_for, request, flash, abort, jsonify
+from flask import render_template, redirect, url_for, request, flash, abort, jsonify
 from flask_login import current_user, login_required, login_user, logout_user
 from itsdangerous import URLSafeTimedSerializer
-from markupsafe import Markup, escape
+from markupsafe import escape
 import datetime
 from pathlib import Path
 from app.utils import *
 import json
-import markdown
 
 ts = URLSafeTimedSerializer(app.config['SECRET_KEY'])
-DOC_ROOT_PATH = Path(app.root_path) / 'doc'
 
 
 def mail_text(value):
@@ -24,34 +23,6 @@ def mail_text(value):
 def mail_subject(value):
     """A mail header is a single line: collapse line breaks and other white space."""
     return ' '.join(str(value).split())
-
-
-def render_markdown_file(markdown_file, **context):
-    relative_path = Path(markdown_file)
-    try:
-        if relative_path.is_absolute():
-            raise ValueError('absolute document path')
-        markdown_path = (DOC_ROOT_PATH / relative_path).resolve()
-        markdown_path.relative_to(DOC_ROOT_PATH.resolve())
-    except ValueError:
-        app.logger.warning('Rejected document path outside app/doc: %s', markdown_file)
-        markdown_content = '*(missing)*'
-    else:
-        try:
-            markdown_content = markdown_path.read_text(encoding='utf-8')
-        except OSError as exc:
-            app.logger.warning('Unable to read document %s: %s', markdown_path, exc)
-            markdown_content = '*(missing)*'
-
-    rendered_markdown = render_template_string(markdown_content, **context)
-    return Markup(markdown.markdown(rendered_markdown, extensions=['extra', 'sane_lists']))
-
-
-def render_document_set(config_key, **context):
-    return [
-        (title, render_markdown_file(filename, **context))
-        for title, filename in app.config[config_key]
-    ]
 
 
 def library_api_response(studentno):
@@ -73,17 +44,28 @@ def index():
         return redirect(url_for('login'))
     records = current_user.get_records(10)
     renewal = (current_user.expiration - datetime.date.today()).days <= 180 if current_user.expiration else False
-    escaped_email = current_user.email.replace('@', '%40')
     applying_count = User.get_applying_count()
     return render_template('index.html', user=current_user, records=records, sizeof_fmt=sizeof_fmt,
                            format_calling_station_id=format_calling_station_id,
                            renewal=renewal, applying_count=applying_count,
                            constitution_documents=render_document_set('CONSTITUTION_DOCUMENTS'),
                            terms_documents=render_document_set('TERMS_DOCUMENTS'),
-                           usage_documents=render_document_set(
-                               'USAGE_DOCUMENTS', user=current_user,
-                               escaped_email=escaped_email,
-                           ))
+                           usage_documents=render_document_set('USAGE_DOCUMENTS', **usage_context()))
+
+
+def usage_context():
+    return dict(user=current_user, escaped_email=current_user.email.replace('@', '%40'))
+
+
+@app.route('/docs/<path:filename>')
+@login_required
+def view_document(filename):
+    if current_user.status != 'pass':
+        abort(403)
+    if not filename.endswith('.md'):
+        abort(404)
+    content = render_markdown_file(filename, standalone=True, **usage_context())
+    return render_template('document.html', title=Path(filename).stem, content=content)
 
 
 @app.route('/constitution/')
