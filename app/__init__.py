@@ -5,7 +5,8 @@ from flask_sqlalchemy import SQLAlchemy
 from flask_login import LoginManager
 from flask_wtf.csrf import CSRFError, CSRFProtect
 
-app = Flask(__name__)
+# Keep routes bound to SERVER_NAME, including its port, as they were before Flask 3.1.
+app = Flask(__name__, subdomain_matching=True)
 app.config.from_object('config.example')
 try:
     operator_config = import_module('config.default')
